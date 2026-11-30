@@ -157,57 +157,84 @@ ${scriptText}
   const modelsToTry = Array.from(new Set([primaryModel, DEFAULT_GEMINI_MODEL]));
   let lastError = null;
 
+  const isTransientOverload = (err) =>
+    err?.status === 503 ||
+    err?.status === 429 ||
+    err?.code === 503 ||
+    err?.code === 429 ||
+    err?.error?.code === 503 ||
+    err?.error?.code === 429 ||
+    err?.message?.includes('UNAVAILABLE') ||
+    err?.message?.includes('high demand') ||
+    err?.message?.includes('RESOURCE_EXHAUSTED');
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
   for (const model of modelsToTry) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
-        },
-      });
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            temperature: 0.2,
+          },
+        });
 
-      const responseText = response.text;
-      if (!responseText) {
-        throw new Error('Gemini returned an empty response.');
-      }
+        const responseText = response.text;
+        if (!responseText) {
+          throw new Error('Gemini returned an empty response.');
+        }
 
-      const parsedData = JSON.parse(responseText);
-      if (Array.isArray(parsedData)) {
-        return parsedData;
-      } else if (Array.isArray(parsedData.shots)) {
-        return parsedData.shots;
-      }
-      return [parsedData];
-    } catch (err) {
-      lastError = err;
-      // If it's an API key error or authentication issue, do not retry other models
-      if (
-        err?.status === 401 ||
-        err?.status === 403 ||
-        err?.message?.includes('API_KEY_INVALID') ||
-        err?.message?.includes('API key not valid')
-      ) {
-        throw new Error(
-          'Your Gemini API key is invalid or has expired. Please verify your key in Settings or generate a new one at Google AI Studio.'
-        );
-      }
-      // If model not found / deprecated (404), continue to next fallback model
-      if (
-        err?.status === 404 ||
-        err?.code === 404 ||
-        err?.error?.code === 404 ||
-        err?.message?.includes('not found') ||
-        err?.message?.includes('NotFound') ||
-        err?.message?.includes('NOT_FOUND') ||
-        err?.message?.includes('no longer available')
-      ) {
-        continue;
-      }
-      // For JSON parsing errors or other errors on valid responses, break
-      if (err instanceof SyntaxError) {
-        throw new Error(`Failed to parse Gemini response as JSON: ${err.message}`);
+        const parsedData = JSON.parse(responseText);
+        if (Array.isArray(parsedData)) {
+          return parsedData;
+        } else if (Array.isArray(parsedData.shots)) {
+          return parsedData.shots;
+        }
+        return [parsedData];
+      } catch (err) {
+        lastError = err;
+        // If it's an API key error or authentication issue, do not retry
+        if (
+          err?.status === 401 ||
+          err?.status === 403 ||
+          err?.message?.includes('API_KEY_INVALID') ||
+          err?.message?.includes('API key not valid')
+        ) {
+          throw new Error(
+            'Your Gemini API key is invalid or has expired. Please verify your key in Settings or generate a new one at Google AI Studio.'
+          );
+        }
+        // Retry transient 503 / 429 overload errors with short backoff
+        if (isTransientOverload(err)) {
+          if (attempt < maxAttempts) {
+            await sleep(attempt * 1500);
+            continue;
+          }
+          throw new Error(
+            'Gemini is temporarily experiencing high demand (503). Please wait a few seconds and try again.'
+          );
+        }
+        // If model not found / deprecated (404), continue to next fallback model
+        if (
+          err?.status === 404 ||
+          err?.code === 404 ||
+          err?.error?.code === 404 ||
+          err?.message?.includes('not found') ||
+          err?.message?.includes('NotFound') ||
+          err?.message?.includes('NOT_FOUND') ||
+          err?.message?.includes('no longer available')
+        ) {
+          break;
+        }
+        // For JSON parsing errors or other errors on valid responses, throw
+        if (err instanceof SyntaxError) {
+          throw new Error(`Failed to parse Gemini response as JSON: ${err.message}`);
+        }
+        break;
       }
     }
   }
