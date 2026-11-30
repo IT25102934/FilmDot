@@ -136,26 +136,20 @@ export async function parseScriptToShots(scriptText) {
 
   const ai = getGenAIClient();
 
-  const prompt = `You are an expert film director and cinematographer. Break down the following screenplay text into a sequence of cinematic shots.
+  const prompt = `Break this screenplay into granular, atomic cinematic shots.
 
-For each shot, provide:
-- shot_id: A unique sequential shot identifier (e.g. "SHOT-001", "SHOT-002")
-- scene_number: The scene number (e.g., 1 or "1")
-- shot_type: Cinematic framing type (e.g., "Establishing Wide Shot (EWS)", "Wide Shot (WS / Master)", "Medium Shot (MS)", "Close-up (CU)", "Extreme Close-up (ECU)", "Over-the-Shoulder (OTS)", "Point of View (POV)", "Low Angle Hero Shot")
-- camera_movement: The camera motion (e.g., "Static (Locked-off / Tripod)", "Slow Push-in (Dolly In)", "Slow Pull-out (Dolly Out)", "Pan Left", "Tilt Up", "Tracking / Trucking Shot", "Steadicam / Gimbal Follow", "Handheld (Organic Shaky)", "Crane / Jib Vertical Arc")
-- lens: Recommended lens specification (e.g. "24mm Wide Angle (T1.4)", "35mm Narrative Standard (T1.3)", "50mm Human Perspective (T1.2)", "85mm Portrait (T1.4)", "24-70mm T2.8 Zoom (Conditional)")
-- lensType: Either "Static (Prime)" or "Conditional (Zoom)"
-- lighting: Recommended lighting style (e.g. "Low-Key / Film Noir", "High-Key Soft", "Cyberpunk Neon (Cobalt & Magenta)", "Golden Hour Backlit", "Practical Lighting Only", "Motivated Moonlit Night")
-- lightingTemp: Recommended color temperature (e.g. "3200K (Tungsten Warm)", "5600K (Daylight Cool)", "Stylized Neon RGB")
-- description: Detailed visual description of the shot action, framing, and atmosphere
-- characters: Array of character names present in the shot
+Rules:
+- Increment scene_number on every INT./EXT. slugline.
+- Split aggressively: EVERY distinct action beat, subject focus, insert/detail, reaction, or dialogue turn MUST be its own shot. Never merge 2-3 beats into one shot.
+- Keep descriptions concise (1-2 visual sentences).
 
-Screenplay text:
+JSON array fields per shot:
+shot_id ("SHOT-001"..), scene_number (int), shot_type (EWS|WS|MS|MCU|CU|ECU|OTS|POV|Low Angle Hero Shot), camera_movement (Static|Dolly In|Dolly Out|Pan|Tilt|Tracking|Steadicam|Handheld|Crane), lens (e.g. "35mm T1.3"), lensType ("Static (Prime)"|"Conditional (Zoom)"), lighting, lightingTemp ("3200K"|"5600K"|"Neon RGB"), description, characters (string[]).
+
+Screenplay:
 """
 ${scriptText}
-"""
-
-Return a clean JSON array containing only the shot objects matching the schema.`;
+"""`;
 
   const primaryModel = getGeminiModel();
   // Only use gemini-3.8-flash — all older models are retired

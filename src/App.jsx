@@ -36,7 +36,7 @@ import ShotNode from './components/nodes/ShotNode';
 import ImageNode from './components/nodes/ImageNode';
 import SettingsModal from './components/modals/SettingsModal';
 import LiveStatsModal from './components/modals/LiveStatsModal';
-import { parseScriptLocally } from './services/scriptParser';
+import { parseScriptToShots, hasGeminiApiKey } from './services/geminiService';
 import { shotsDB, screenplayDB, canvasDrawingsDB, imageNodesDB, db } from './db/database';
 
 // Register custom node types outside the component to prevent re-renders
@@ -384,15 +384,24 @@ export default function App() {
     };
   }, [generateFlowFromShots, restoreImageNodes]);
 
-  // Handle Break Down Script (local parser — no API call)
+  // Handle Break Down Script
   const handleBreakdown = async () => {
     if (!scriptText.trim()) return;
+
+    // Check if user has an API key configured; prompt nicely if missing
+    if (!hasGeminiApiKey()) {
+      setSettingsModalOpen(true);
+      setError(
+        'Gemini API key is required for AI screenplay breakdown. Enter your free API key in Settings, or get one at Google AI Studio.'
+      );
+      return;
+    }
 
     setIsLoading(true);
     setError(null);
 
     try {
-      const parsedShots = parseScriptLocally(scriptText);
+      const parsedShots = await parseScriptToShots(scriptText);
       if (parsedShots && parsedShots.length > 0) {
         // Persist shots and screenplay to IndexedDB for offline access
         const savedRecords = await shotsDB.saveShots(parsedShots);
@@ -400,11 +409,14 @@ export default function App() {
         generateFlowFromShots(savedRecords);
         window.umami?.track('script_parsed', { shotCount: parsedShots.length });
       } else {
-        throw new Error('No shots could be extracted from the screenplay text.');
+        throw new Error('No shots were returned from the model.');
       }
     } catch (err) {
       console.error('Script breakdown failed:', err);
-      setError(err.message || 'Failed to parse screenplay.');
+      if (err?.code === 'NO_API_KEY') {
+        setSettingsModalOpen(true);
+      }
+      setError(err.message || 'Failed to analyze screenplay with Gemini.');
     } finally {
       setIsLoading(false);
     }
@@ -703,7 +715,7 @@ export default function App() {
                 {isLoading ? (
                   <>
                     <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    <span>Splitting Script into Shots...</span>
+                    <span>Analyzing Scene with Gemini 3.8...</span>
                   </>
                 ) : (
                   <>
@@ -759,7 +771,13 @@ export default function App() {
                     <AlertCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
                     <p className="leading-snug">{error}</p>
                   </div>
-                  <div className="pt-1 flex items-center justify-end border-t border-red-500/20 text-[11px]">
+                  <div className="pt-1 flex items-center justify-between border-t border-red-500/20 text-[11px]">
+                    <button
+                      onClick={() => setSettingsModalOpen(true)}
+                      className="font-medium text-indigo-400 hover:text-indigo-300 underline"
+                    >
+                      Configure API Key in Settings
+                    </button>
                     <button
                       onClick={handleLoadDemo}
                       className="font-medium text-slate-400 hover:text-slate-200"
