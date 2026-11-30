@@ -136,17 +136,18 @@ export async function parseScriptToShots(scriptText) {
 
   const ai = getGenAIClient();
 
-  const prompt = `Break this screenplay into granular, atomic cinematic shots.
+  const prompt = `Split this script/notes into individual cinematic shots.
 
 Rules:
-- Increment scene_number on every INT./EXT. slugline.
-- Split aggressively: EVERY distinct action beat, subject focus, insert/detail, reaction, or dialogue turn MUST be its own shot. Never merge 2-3 beats into one shot.
-- Keep descriptions concise (1-2 visual sentences).
+- Increment scene_number on every INT/EXT heading (even informal like "int room").
+- Mandatory cut on EVERY explicit shot marker ("shot 1", "shot two", etc.) AND on EVERY separate beat, action, object/insert, reaction, or dialogue line.
+- NEVER combine multiple beats or lines into 1 shot (e.g. sleeping -> alarm rings -> jumps out of bed = 3 separate shots).
+- Concise description (1 sentence). Always return a JSON array.
 
-JSON array fields per shot:
+Fields per object:
 shot_id ("SHOT-001"..), scene_number (int), shot_type (EWS|WS|MS|MCU|CU|ECU|OTS|POV|Low Angle Hero Shot), camera_movement (Static|Dolly In|Dolly Out|Pan|Tilt|Tracking|Steadicam|Handheld|Crane), lens (e.g. "35mm T1.3"), lensType ("Static (Prime)"|"Conditional (Zoom)"), lighting, lightingTemp ("3200K"|"5600K"|"Neon RGB"), description, characters (string[]).
 
-Screenplay:
+Script:
 """
 ${scriptText}
 """`;
@@ -163,6 +164,7 @@ ${scriptText}
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
+          temperature: 0.2,
         },
       });
 
