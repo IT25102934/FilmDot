@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Handle, Position } from '@xyflow/react';
 import { Image as ImageIcon, Link as LinkIcon, Trash2, ExternalLink } from 'lucide-react';
 
-function ImageNode({ id, data }) {
+function ImageNode({ id, data, selected }) {
   const {
     imageUrl,
     title = 'Moodboard Reference',
@@ -12,7 +12,13 @@ function ImageNode({ id, data }) {
   } = data;
 
   return (
-    <div className="w-[300px] rounded-xl border border-purple-500/40 bg-slate-900/95 shadow-[0_0_20px_rgba(168,85,247,0.15)] overflow-hidden transition-all hover:border-purple-500/70">
+    <div
+      className={`w-[300px] rounded-xl border bg-slate-900/95 overflow-hidden transition-all ${
+        selected
+          ? 'ring-2 ring-purple-400 border-purple-400 shadow-[0_0_25px_rgba(168,85,247,0.35)]'
+          : 'border-purple-500/40 shadow-[0_0_20px_rgba(168,85,247,0.15)] hover:border-purple-500/70'
+      }`}
+    >
       {/* React Flow Handles */}
       <Handle
         type="target"

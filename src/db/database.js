@@ -33,6 +33,11 @@ db.version(2).stores({
   imageNodes: '++id, &nodeId, targetShotId, targetScene, title, createdAt',
 });
 
+// Version 3 adds edges table for persisting custom node connections
+db.version(3).stores({
+  edges: '++id, &edgeId, source, target',
+});
+
 // ── Default On-Set Production Checklist Templates ──
 export const DEFAULT_ONSET_CHECKLIST = [
   { task: 'Block actors and establish eye lines', category: 'Directing' },
@@ -48,11 +53,12 @@ export const DEFAULT_ONSET_CHECKLIST = [
 // ────────────────────────────────────────────────────────
 export const shotsDB = {
   /**
-   * Retrieves all shots sorted by scene and shot order
+   * Retrieves all shots sorted by order / id
    */
   async getAllShots() {
     try {
-      return await db.shots.toArray();
+      const items = await db.shots.toArray();
+      return items.sort((a, b) => (a.order ?? a.id ?? 0) - (b.order ?? b.id ?? 0));
     } catch (error) {
       console.error('Failed to get shots from IndexedDB:', error);
       return [];
@@ -77,11 +83,36 @@ export const shotsDB = {
           createdAt: shot.createdAt || now,
           updatedAt: now,
         }));
-        await db.shots.bulkAdd(records);
-        return records;
+        const ids = await db.shots.bulkAdd(records, { allKeys: true });
+        return records.map((rec, i) => ({ ...rec, id: ids[i] }));
       });
     } catch (error) {
       console.error('Failed to save shots to IndexedDB:', error);
+      throw error;
+    }
+  },
+
+  /**
+   * Adds a single shot without clearing existing shots
+   */
+  async addShot(shot) {
+    try {
+      const now = new Date().toISOString();
+      const existing = await db.shots.toArray();
+      const maxOrder = existing.reduce((max, s) => Math.max(max, s.order || 0), 0);
+      const record = {
+        ...shot,
+        order: maxOrder + 1,
+        takeNumber: shot.takeNumber || 1,
+        isCompleted: Boolean(shot.isCompleted),
+        notes: shot.notes || '',
+        createdAt: now,
+        updatedAt: now,
+      };
+      const id = await db.shots.add(record);
+      return { ...record, id };
+    } catch (error) {
+      console.error('Failed to add shot to IndexedDB:', error);
       throw error;
     }
   },
@@ -99,6 +130,37 @@ export const shotsDB = {
       return updatedData;
     } catch (error) {
       console.error(`Failed to update shot #${id}:`, error);
+      throw error;
+    }
+  },
+
+  /**
+   * Updates the order of shots based on an array of DB ids
+   */
+  async updateShotOrder(orderedIds) {
+    try {
+      const now = new Date().toISOString();
+      await db.transaction('rw', db.shots, async () => {
+        await Promise.all(
+          orderedIds.map((id, idx) =>
+            db.shots.update(id, { order: idx + 1, updatedAt: now })
+          )
+        );
+      });
+    } catch (error) {
+      console.error('Failed to update shot order:', error);
+      throw error;
+    }
+  },
+
+  /**
+   * Deletes a single shot by its database id
+   */
+  async deleteShot(id) {
+    try {
+      return await db.shots.delete(id);
+    } catch (error) {
+      console.error(`Failed to delete shot #${id}:`, error);
       throw error;
     }
   },
@@ -344,6 +406,89 @@ export const checklistDB = {
     } catch (error) {
       console.error('Failed to add checklist item:', error);
       throw error;
+    }
+  },
+
+  /**
+   * Deletes a single checklist item
+   */
+  async deleteItem(id) {
+    try {
+      return await db.progressChecklists.delete(id);
+    } catch (error) {
+      console.error(`Failed to delete checklist item #${id}:`, error);
+      throw error;
+    }
+  },
+
+  /**
+   * Deletes all checklist items for a shot
+   */
+  async deleteByShotId(shotId) {
+    if (!shotId) return;
+    try {
+      return await db.progressChecklists.where('shotId').equals(shotId).delete();
+    } catch (error) {
+      console.error(`Failed to delete checklist for shot ${shotId}:`, error);
+    }
+  },
+};
+
+// ────────────────────────────────────────────────────────
+// ── Edges Repository (Custom & Sequential Node Connections)
+// ────────────────────────────────────────────────────────
+export const edgesDB = {
+  async getAllEdges() {
+    try {
+      if (!db.edges) return [];
+      const rows = await db.edges.toArray();
+      return rows.map((r) => ({
+        id: r.edgeId,
+        source: r.source,
+        target: r.target,
+        animated: r.animated ?? true,
+        style: r.style || { stroke: '#6366f1', strokeWidth: 2 },
+      }));
+    } catch (e) {
+      console.warn('Failed to load edges:', e);
+      return [];
+    }
+  },
+
+  async saveEdges(edgesList) {
+    try {
+      if (!db.edges) return;
+      await db.transaction('rw', db.edges, async () => {
+        await db.edges.clear();
+        if (edgesList && edgesList.length > 0) {
+          const seen = new Set();
+          const records = [];
+          for (const e of edgesList) {
+            if (!e?.id || seen.has(e.id)) continue;
+            seen.add(e.id);
+            records.push({
+              edgeId: e.id,
+              source: e.source,
+              target: e.target,
+              animated: e.animated ?? true,
+              style: e.style || { stroke: '#6366f1', strokeWidth: 2 },
+            });
+          }
+          if (records.length > 0) {
+            await db.edges.bulkAdd(records);
+          }
+        }
+      });
+    } catch (e) {
+      console.warn('Failed to save edges:', e);
+    }
+  },
+
+  async clearEdges() {
+    try {
+      if (db.edges) await db.edges.clear();
+    } catch (e) {
+      console.warn('Failed to clear edges:', e);
     }
   },
 };

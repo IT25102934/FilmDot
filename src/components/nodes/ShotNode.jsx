@@ -19,6 +19,7 @@ import {
   X,
   Aperture,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import StoryboardCanvas from '../StoryboardCanvas';
 import { checklistDB } from '../../db/database';
@@ -30,52 +31,53 @@ import {
   PREMADE_COLOR_TEMPS,
 } from '../../constants/cinematicPresets';
 
-function ShotNode({ id, data }) {
+function ShotNode({ id, data, selected }) {
   const {
     shot_id = 'SHOT-001',
-    scene_number = '1',
-    shot_type: initialShotType = 'Medium Shot',
-    camera_movement: initialCameraMovement = 'Static',
-    lens: initialLens = '35mm T1.3 (Prime)',
-    lensType: initialLensType = 'Static (Prime)',
-    lighting: initialLighting = 'Low-Key Noir (High Contrast)',
-    lightingTemp: initialLightingTemp = '5600K (Daylight Cool)',
+    scene_number: sceneNumber = '1',
+    shot_type: shotType = 'Medium Shot',
+    camera_movement: cameraMovement = 'Static',
+    lens = '35mm T1.3 (Prime)',
+    lensType = 'Static (Prime)',
+    lighting = 'Low-Key Noir (High Contrast)',
+    lightingTemp = '5600K (Daylight Cool)',
     description = 'No description provided.',
     characters = [],
-    notes: initialNotes = '',
-    takeNumber: initialTake = 1,
-    isCompleted: initialCompleted = false,
+    notes = '',
+    takeNumber = 1,
+    isCompleted = false,
     onUpdateNodeData,
+    onDeleteNode,
   } = data;
 
-  // Editable fields state
-  const [shotType, setShotType] = useState(initialShotType);
+  // Editable draft fields state
+  const [isEditingScene, setIsEditingScene] = useState(false);
+  const [sceneInput, setSceneInput] = useState(String(sceneNumber));
+
+  const [isEditingDescription, setIsEditingDescription] = useState(false);
+  const [descriptionInput, setDescriptionInput] = useState(description);
+  const [charactersInput, setCharactersInput] = useState((characters || []).join(', '));
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
+
   const [isEditingShotType, setIsEditingShotType] = useState(false);
   const [customShotInput, setCustomShotInput] = useState('');
   const [showCustomShotField, setShowCustomShotField] = useState(false);
 
-  const [cameraMovement, setCameraMovement] = useState(initialCameraMovement);
   const [isCustomCamera, setIsCustomCamera] = useState(false);
   const [customCameraInput, setCustomCameraInput] = useState('');
 
-  const [lens, setLens] = useState(initialLens);
-  const [lensType, setLensType] = useState(initialLensType);
   const [customLensInput, setCustomLensInput] = useState('');
   const [isCustomLens, setIsCustomLens] = useState(false);
 
-  const [lighting, setLighting] = useState(initialLighting);
-  const [lightingTemp, setLightingTemp] = useState(initialLightingTemp);
   const [customLightingInput, setCustomLightingInput] = useState('');
   const [isCustomLighting, setIsCustomLighting] = useState(false);
 
   // Panels and tools state
   const [activeTab, setActiveTab] = useState('camera'); // 'camera' | 'lighting' | 'notes'
-  const [notes, setNotes] = useState(initialNotes);
-  const [takeNumber, setTakeNumber] = useState(initialTake);
-  const [isCompleted, setIsCompleted] = useState(initialCompleted);
   const [isCanvasCollapsed, setIsCanvasCollapsed] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
   const [checklist, setChecklist] = useState([]);
+  const [newChecklistTask, setNewChecklistTask] = useState('');
 
   // Load on-set checklist from IndexedDB
   useEffect(() => {
@@ -90,7 +92,6 @@ function ShotNode({ id, data }) {
 
   // Handle Shot Type Selection / Custom Creation
   const handleSelectShotType = (selected) => {
-    setShotType(selected);
     setShowCustomShotField(false);
     setIsEditingShotType(false);
     onUpdateNodeData?.(id, { shot_type: selected });
@@ -99,7 +100,6 @@ function ShotNode({ id, data }) {
   const handleApplyCustomShot = () => {
     if (!customShotInput.trim()) return;
     const finalShotType = customShotInput.trim();
-    setShotType(finalShotType);
     setShowCustomShotField(false);
     setIsEditingShotType(false);
     setCustomShotInput('');
@@ -108,7 +108,6 @@ function ShotNode({ id, data }) {
 
   // Handle Camera Movement Selection / Custom Creation
   const handleSelectCameraMovement = (movement) => {
-    setCameraMovement(movement);
     setIsCustomCamera(false);
     onUpdateNodeData?.(id, { camera_movement: movement });
   };
@@ -116,7 +115,6 @@ function ShotNode({ id, data }) {
   const handleApplyCustomCamera = () => {
     if (!customCameraInput.trim()) return;
     const finalMovement = customCameraInput.trim();
-    setCameraMovement(finalMovement);
     setIsCustomCamera(false);
     setCustomCameraInput('');
     onUpdateNodeData?.(id, { camera_movement: finalMovement });
@@ -124,8 +122,6 @@ function ShotNode({ id, data }) {
 
   // Handle Lens Selection / Custom Creation
   const handleSelectLens = (selectedLensObj) => {
-    setLens(selectedLensObj.label);
-    setLensType(selectedLensObj.type);
     setIsCustomLens(false);
     onUpdateNodeData?.(id, {
       lens: selectedLensObj.label,
@@ -134,14 +130,12 @@ function ShotNode({ id, data }) {
   };
 
   const handleToggleLensType = (type) => {
-    setLensType(type);
     onUpdateNodeData?.(id, { lensType: type });
   };
 
   const handleApplyCustomLens = () => {
     if (!customLensInput.trim()) return;
     const finalLens = `${customLensInput.trim()} (${lensType})`;
-    setLens(finalLens);
     setIsCustomLens(false);
     setCustomLensInput('');
     onUpdateNodeData?.(id, { lens: finalLens, lensType });
@@ -149,20 +143,17 @@ function ShotNode({ id, data }) {
 
   // Handle Lighting Selection / Custom Creation
   const handleSelectLighting = (style) => {
-    setLighting(style);
     setIsCustomLighting(false);
     onUpdateNodeData?.(id, { lighting: style });
   };
 
   const handleSelectLightingTemp = (temp) => {
-    setLightingTemp(temp);
     onUpdateNodeData?.(id, { lightingTemp: temp });
   };
 
   const handleApplyCustomLighting = () => {
     if (!customLightingInput.trim()) return;
     const finalLighting = customLightingInput.trim();
-    setLighting(finalLighting);
     setIsCustomLighting(false);
     setCustomLightingInput('');
     onUpdateNodeData?.(id, { lighting: finalLighting });
@@ -171,19 +162,16 @@ function ShotNode({ id, data }) {
   // On-Set Controls
   const handleNotesChange = (e) => {
     const updatedNotes = e.target.value;
-    setNotes(updatedNotes);
     onUpdateNodeData?.(id, { notes: updatedNotes });
   };
 
   const handleTakeChange = (delta) => {
     const updatedTake = Math.max(1, takeNumber + delta);
-    setTakeNumber(updatedTake);
     onUpdateNodeData?.(id, { takeNumber: updatedTake });
   };
 
   const toggleCompleted = () => {
     const nextCompleted = !isCompleted;
-    setIsCompleted(nextCompleted);
     onUpdateNodeData?.(id, { isCompleted: nextCompleted });
     if (nextCompleted) {
       window.umami?.track('shot_wrapped', { shotId: shot_id });
@@ -198,14 +186,68 @@ function ShotNode({ id, data }) {
     );
   };
 
+  const handleAddChecklistItem = async () => {
+    const trimmed = newChecklistTask.trim();
+    if (!trimmed) return;
+    try {
+      const id = await checklistDB.addItem(shot_id, trimmed, 'Custom');
+      setChecklist((prev) => [
+        ...prev,
+        { id, shotId: shot_id, task: trimmed, category: 'Custom', isDone: false, completedAt: null },
+      ]);
+      setNewChecklistTask('');
+    } catch (err) {
+      console.error('Failed to add checklist item:', err);
+    }
+  };
+
+  const handleDeleteChecklistItem = async (itemId) => {
+    try {
+      await checklistDB.deleteItem(itemId);
+      setChecklist((prev) => prev.filter((item) => item.id !== itemId));
+    } catch (err) {
+      console.error('Failed to delete checklist item:', err);
+    }
+  };
+
+  const handleSaveSceneNumber = () => {
+    const trimmed = sceneInput.trim();
+    if (!trimmed) {
+      setIsEditingScene(false);
+      setSceneInput(String(sceneNumber));
+      return;
+    }
+    const parsed = /^\d+$/.test(trimmed) ? Number(trimmed) : trimmed;
+    setIsEditingScene(false);
+    onUpdateNodeData?.(id, { scene_number: parsed });
+  };
+
+  const handleSaveDescription = () => {
+    const finalDesc = descriptionInput.trim() || 'No description provided.';
+    const finalChars = charactersInput
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+    setIsEditingDescription(false);
+    onUpdateNodeData?.(id, { description: finalDesc, characters: finalChars });
+  };
+
+  const handleCancelDescription = () => {
+    setDescriptionInput(description);
+    setCharactersInput((characters || []).join(', '));
+    setIsEditingDescription(false);
+  };
+
   const completedChecklistCount = checklist.filter((item) => item.isDone).length;
 
   return (
     <div
       className={`w-[480px] rounded-xl border transition-all duration-300 shadow-2xl overflow-hidden ${
-        isCompleted
-          ? 'bg-slate-900/95 border-emerald-500/60 shadow-[0_0_25px_rgba(16,185,129,0.2)]'
-          : 'bg-slate-900/95 border-slate-700/80 hover:border-indigo-500/60 shadow-cinematic'
+        selected
+          ? 'ring-2 ring-indigo-400 border-indigo-400 bg-slate-900/95 shadow-[0_0_30px_rgba(99,102,241,0.35)]'
+          : isCompleted
+            ? 'bg-slate-900/95 border-emerald-500/60 shadow-[0_0_25px_rgba(16,185,129,0.2)]'
+            : 'bg-slate-900/95 border-slate-700/80 hover:border-indigo-500/60 shadow-cinematic'
       }`}
     >
       {/* React Flow Wiring Handles */}
@@ -221,13 +263,44 @@ function ShotNode({ id, data }) {
       />
 
       {/* ── Node Header with Scene Badge, Shot ID & Editable Shot Type ── */}
-      <div className="flex items-center justify-between px-4 py-3 bg-slate-950/90 border-b border-slate-800">
+      <div className="flex items-center justify-between px-4 py-3 bg-slate-950/90 border-b border-slate-800 gap-2">
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Scene Badge */}
-          <span className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-indigo-950 text-indigo-300 border border-indigo-800/60">
-            <Clapperboard className="w-3.5 h-3.5 text-indigo-400" />
-            SCENE {scene_number}
-          </span>
+          {/* Editable Scene Badge */}
+          {!isEditingScene ? (
+            <button
+              onClick={() => {
+                setSceneInput(String(sceneNumber));
+                setIsEditingScene(true);
+              }}
+              className="nodrag flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-indigo-950 text-indigo-300 border border-indigo-800/60 hover:border-indigo-500 transition-colors"
+              title="Click to edit Scene Number"
+            >
+              <Clapperboard className="w-3.5 h-3.5 text-indigo-400" />
+              SCENE {sceneNumber}
+            </button>
+          ) : (
+            <div className="nodrag flex items-center gap-1 bg-slate-900 border border-indigo-500 rounded-md px-1.5 py-0.5">
+              <span className="text-[10px] font-mono text-indigo-300">SC</span>
+              <input
+                type="text"
+                value={sceneInput}
+                onChange={(e) => setSceneInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSaveSceneNumber();
+                  if (e.key === 'Escape') setIsEditingScene(false);
+                }}
+                className="w-10 bg-transparent text-xs font-mono font-bold text-white focus:outline-none"
+                autoFocus
+              />
+              <button
+                onClick={handleSaveSceneNumber}
+                className="text-emerald-400 hover:text-emerald-300"
+                title="Save Scene Number"
+              >
+                <Check className="w-3 h-3" />
+              </button>
+            </div>
+          )}
 
           {/* Shot Identifier */}
           <span className="text-sm font-bold text-slate-100 font-display">
@@ -245,28 +318,42 @@ function ShotNode({ id, data }) {
           </button>
         </div>
 
-        {/* On-Set Completion Check-off */}
-        <button
-          onClick={toggleCompleted}
-          className={`nodrag flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all ${
-            isCompleted
-              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
-              : 'bg-slate-800/80 text-slate-400 border border-slate-700 hover:text-slate-200 hover:border-slate-600'
-          }`}
-          title={isCompleted ? 'Mark as Pending' : 'Mark as Wrapped / Done'}
-        >
-          {isCompleted ? (
-            <>
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>WRAPPED</span>
-            </>
-          ) : (
-            <>
-              <Circle className="w-4 h-4 text-slate-500" />
-              <span>ON SET</span>
-            </>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* On-Set Completion Check-off */}
+          <button
+            onClick={toggleCompleted}
+            className={`nodrag flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+              isCompleted
+                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
+                : 'bg-slate-800/80 text-slate-400 border border-slate-700 hover:text-slate-200 hover:border-slate-600'
+            }`}
+            title={isCompleted ? 'Mark as Pending' : 'Mark as Wrapped / Done'}
+          >
+            {isCompleted ? (
+              <>
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>WRAPPED</span>
+              </>
+            ) : (
+              <>
+                <Circle className="w-4 h-4 text-slate-500" />
+                <span>ON SET</span>
+              </>
+            )}
+          </button>
+
+          {/* Delete Single Node Button */}
+          {onDeleteNode && (
+            <button
+              onClick={() => onDeleteNode(id)}
+              className="nodrag p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-950/40 border border-transparent hover:border-red-500/40 transition-all"
+              title="Delete this shot node"
+              aria-label={`Delete ${shot_id}`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
           )}
-        </button>
+        </div>
       </div>
 
       {/* ── Shot Type Selection Drawer (When Director Clicks Shot Type Badge) ── */}
@@ -366,15 +453,86 @@ function ShotNode({ id, data }) {
         </div>
       </div>
 
-      {/* ── Shot Description ── */}
-      <div className="px-4 py-2.5 text-xs text-slate-300 leading-relaxed bg-slate-950/40 border-b border-slate-800/70">
-        <p className="line-clamp-2 italic text-slate-300 font-sans">
-          "{description}"
-        </p>
-        {characters && characters.length > 0 && (
-          <div className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-400">
-            <Users className="w-3 h-3 text-slate-500" />
-            <span className="truncate">{characters.join(', ')}</span>
+      {/* ── Shot Description & Characters (Editable) ── */}
+      <div className="nodrag px-4 py-2.5 text-xs text-slate-300 leading-relaxed bg-slate-950/40 border-b border-slate-800/70">
+        {!isEditingDescription ? (
+          <div className="group relative">
+            <div className="flex items-start justify-between gap-2">
+              <p
+                onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
+                className={`italic text-slate-300 font-sans cursor-pointer flex-1 ${
+                  isDescriptionExpanded ? '' : 'line-clamp-2'
+                }`}
+                title="Click to expand/collapse description"
+              >
+                "{description}"
+              </p>
+              <button
+                onClick={() => {
+                  setDescriptionInput(description);
+                  setCharactersInput((characters || []).join(', '));
+                  setIsEditingDescription(true);
+                }}
+                className="shrink-0 p-1 rounded text-slate-500 hover:text-indigo-300 hover:bg-slate-800/80 transition-colors"
+                title="Edit shot description & characters"
+                aria-label="Edit description"
+              >
+                <Edit2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {characters && characters.length > 0 && (
+              <div className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-400">
+                <Users className="w-3 h-3 text-slate-500 shrink-0" />
+                <span className="truncate">{characters.join(', ')}</span>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div>
+              <label className="text-[10px] font-semibold uppercase tracking-wider text-indigo-300 block mb-1">
+                Shot Description
+              </label>
+              <textarea
+                value={descriptionInput}
+                onChange={(e) => setDescriptionInput(e.target.value)}
+                rows={3}
+                placeholder="Describe shot framing, action, and mood..."
+                className="w-full bg-slate-900 border border-indigo-500/60 rounded-lg p-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 resize-y"
+                autoFocus
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-1">
+                Characters (comma-separated)
+              </label>
+              <input
+                type="text"
+                value={charactersInput}
+                onChange={(e) => setCharactersInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSaveDescription();
+                  if (e.key === 'Escape') handleCancelDescription();
+                }}
+                placeholder="e.g., DETECTIVE KALE, MAYA"
+                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-1.5">
+              <button
+                onClick={handleCancelDescription}
+                className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSaveDescription}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-medium"
+              >
+                <Check className="w-3 h-3" />
+                Save
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -476,6 +634,9 @@ function ShotNode({ id, data }) {
                   onChange={(e) => handleSelectCameraMovement(e.target.value)}
                   className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
                 >
+                  {cameraMovement && !PREMADE_CAMERA_MOVEMENTS.includes(cameraMovement) && (
+                    <option value={cameraMovement}>{cameraMovement} (Custom)</option>
+                  )}
                   {PREMADE_CAMERA_MOVEMENTS.map((mov) => (
                     <option key={mov} value={mov}>
                       {mov}
@@ -544,10 +705,13 @@ function ShotNode({ id, data }) {
                     onChange={(e) => {
                       const found = PREMADE_LENSES.find((l) => l.label === e.target.value);
                       if (found) handleSelectLens(found);
-                      else setLens(e.target.value);
+                      else onUpdateNodeData?.(id, { lens: e.target.value });
                     }}
                     className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
                   >
+                    {lens && !PREMADE_LENSES.some((l) => l.label === lens) && (
+                      <option value={lens}>{lens} (Custom)</option>
+                    )}
                     {PREMADE_LENSES.map((l) => (
                       <option key={l.label} value={l.label}>
                         {l.label}
@@ -618,6 +782,9 @@ function ShotNode({ id, data }) {
                   onChange={(e) => handleSelectLighting(e.target.value)}
                   className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
                 >
+                  {lighting && !PREMADE_LIGHTING_STYLES.includes(lighting) && (
+                    <option value={lighting}>{lighting} (Custom)</option>
+                  )}
                   {PREMADE_LIGHTING_STYLES.map((style) => (
                     <option key={style} value={style}>
                       {style}
@@ -743,24 +910,53 @@ function ShotNode({ id, data }) {
         {showChecklist && (
           <div className="mt-2.5 space-y-1.5 pt-2 border-t border-slate-800">
             {checklist.map((item) => (
-              <label
+              <div
                 key={item.id}
-                className="flex items-start gap-2 p-1.5 rounded hover:bg-slate-900 cursor-pointer text-xs text-slate-300 select-none group"
+                className="flex items-start gap-2 p-1.5 rounded hover:bg-slate-900 text-xs text-slate-300 select-none group"
               >
-                <input
-                  type="checkbox"
-                  checked={item.isDone}
-                  onChange={() => handleToggleChecklistItem(item.id, item.isDone)}
-                  className="mt-0.5 accent-indigo-500 rounded cursor-pointer"
-                />
-                <span className={`flex-1 leading-snug ${item.isDone ? 'line-through text-slate-500' : 'text-slate-300'}`}>
-                  {item.task}
-                </span>
+                <label className="flex items-start gap-2 flex-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={item.isDone}
+                    onChange={() => handleToggleChecklistItem(item.id, item.isDone)}
+                    className="mt-0.5 accent-indigo-500 rounded cursor-pointer"
+                  />
+                  <span className={`flex-1 leading-snug ${item.isDone ? 'line-through text-slate-500' : 'text-slate-300'}`}>
+                    {item.task}
+                  </span>
+                </label>
                 <span className="text-[10px] text-slate-500 font-mono uppercase shrink-0">
                   {item.category}
                 </span>
-              </label>
+                <button
+                  onClick={() => handleDeleteChecklistItem(item.id)}
+                  className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 p-0.5 transition-opacity"
+                  title="Remove task"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
             ))}
+
+            {/* Add custom checklist item */}
+            <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-800/70">
+              <input
+                type="text"
+                value={newChecklistTask}
+                onChange={(e) => setNewChecklistTask(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleAddChecklistItem()}
+                placeholder="Add custom on-set task..."
+                className="flex-1 bg-slate-900 border border-slate-800 rounded-md px-2 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              />
+              <button
+                onClick={handleAddChecklistItem}
+                disabled={!newChecklistTask.trim()}
+                className="p-1 rounded-md bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white"
+                title="Add task"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
       </div>
