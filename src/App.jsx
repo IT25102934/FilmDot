@@ -43,6 +43,7 @@ import ImageNode from './components/nodes/ImageNode';
 import SettingsModal from './components/modals/SettingsModal';
 import LiveStatsModal from './components/modals/LiveStatsModal';
 import { parseScriptToShots, hasGeminiApiKey } from './services/geminiService';
+import { parseScriptLocally } from './services/scriptParser';
 import {
   shotsDB,
   screenplayDB,
@@ -518,6 +519,25 @@ export default function App() {
     };
   }, [generateFlowFromShots, restoreImageNodes]);
 
+  const applyParsedShots = useCallback(
+    async (parsedShots, trackingSource = 'gemini') => {
+      if (!parsedShots || parsedShots.length === 0) {
+        throw new Error('No shots were returned from the script.');
+      }
+      await edgesDB.clearEdges();
+      const savedRecords = await shotsDB.saveShots(parsedShots);
+      await screenplayDB.saveScreenplay(scriptText);
+      const generated = generateFlowFromShots(savedRecords);
+      const persistedImageNodes = await imageNodesDB.getAllImageNodes();
+      if (persistedImageNodes.length > 0) {
+        restoreImageNodes(persistedImageNodes, generated);
+      }
+      setSidebarTab('shots');
+      window.umami?.track('script_parsed', { shotCount: parsedShots.length, source: trackingSource });
+    },
+    [scriptText, generateFlowFromShots, restoreImageNodes]
+  );
+
   // Handle Break Down Script
   const handleBreakdown = async () => {
     if (!scriptText.trim()) return;
@@ -526,7 +546,7 @@ export default function App() {
     if (!hasGeminiApiKey()) {
       setSettingsModalOpen(true);
       setError(
-        'Gemini API key is required for AI screenplay breakdown. Enter your free API key in Settings, or get one at Google AI Studio.'
+        'Gemini API key is required for AI screenplay breakdown. Enter your free API key in Settings, or use Split Locally (Offline).'
       );
       return;
     }
@@ -543,21 +563,7 @@ export default function App() {
 
     try {
       const parsedShots = await parseScriptToShots(scriptText);
-      if (parsedShots && parsedShots.length > 0) {
-        // Persist shots and screenplay to IndexedDB for offline access
-        await edgesDB.clearEdges();
-        const savedRecords = await shotsDB.saveShots(parsedShots);
-        await screenplayDB.saveScreenplay(scriptText);
-        const generated = generateFlowFromShots(savedRecords);
-        const persistedImageNodes = await imageNodesDB.getAllImageNodes();
-        if (persistedImageNodes.length > 0) {
-          restoreImageNodes(persistedImageNodes, generated);
-        }
-        setSidebarTab('shots');
-        window.umami?.track('script_parsed', { shotCount: parsedShots.length });
-      } else {
-        throw new Error('No shots were returned from the model.');
-      }
+      await applyParsedShots(parsedShots, 'gemini');
     } catch (err) {
       console.error('Script breakdown failed:', err);
       if (err?.code === 'NO_API_KEY') {
@@ -566,6 +572,24 @@ export default function App() {
       setError(err.message || 'Failed to analyze screenplay with Gemini.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // Offline / Local Script Breakdown fallback
+  const handleLocalBreakdown = async () => {
+    if (!scriptText.trim()) return;
+    if (nodes.some((n) => n.type === 'shotNode')) {
+      const confirmed = window.confirm(
+        'Replace current shots with a local offline breakdown?\n\nExisting shots, notes, takes, and positions will be replaced.'
+      );
+      if (!confirmed) return;
+    }
+    setError(null);
+    try {
+      const parsedShots = parseScriptLocally(scriptText);
+      await applyParsedShots(parsedShots, 'local');
+    } catch (err) {
+      setError(err.message || 'Failed to split script locally.');
     }
   };
 
@@ -1199,7 +1223,7 @@ export default function App() {
                 {isLoading ? (
                   <>
                     <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    <span>Analyzing Scene with Gemini 3.8...</span>
+                    <span>Splitting Script into Shots...</span>
                   </>
                 ) : (
                   <>
@@ -1255,18 +1279,26 @@ export default function App() {
                     <AlertCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
                     <p className="leading-snug">{error}</p>
                   </div>
-                  <div className="pt-1 flex items-center justify-between border-t border-red-500/20 text-[11px]">
+                  <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-red-500/20 text-[11px]">
                     <button
                       onClick={() => setSettingsModalOpen(true)}
                       className="font-medium text-indigo-400 hover:text-indigo-300 underline"
                     >
-                      Configure API Key in Settings
+                      API Key Settings
                     </button>
+                    {scriptText.trim() && (
+                      <button
+                        onClick={handleLocalBreakdown}
+                        className="font-medium text-emerald-400 hover:text-emerald-300 underline"
+                      >
+                        Split Locally (Offline)
+                      </button>
+                    )}
                     <button
                       onClick={handleLoadDemo}
                       className="font-medium text-slate-400 hover:text-slate-200"
                     >
-                      Load Demo Shots
+                      Load Demo
                     </button>
                   </div>
                 </div>
