@@ -160,6 +160,12 @@ export default function App() {
 
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const nodesRef = useRef(nodes);
+  const hasLoadedInitialRef = useRef(false);
+
+  useEffect(() => {
+    nodesRef.current = nodes;
+  }, [nodes]);
 
   // Maximize canvas state
   const [isCanvasMaximized, setIsCanvasMaximized] = useState(false);
@@ -272,7 +278,7 @@ export default function App() {
   // Callback to delete a single node (shotNode or imageNode) via its trash button
   const handleDeleteNode = useCallback(
     (nodeIdToDelete) => {
-      const targetNode = nodes.find((n) => n.id === nodeIdToDelete);
+      const targetNode = nodesRef.current.find((n) => n.id === nodeIdToDelete);
       if (!targetNode) return;
 
       if (targetNode.type === 'shotNode') {
@@ -290,7 +296,7 @@ export default function App() {
       });
       cleanupNodesFromDB([targetNode]);
     },
-    [nodes, setNodes, setEdges, cleanupNodesFromDB]
+    [setNodes, setEdges, cleanupNodesFromDB]
   );
 
   // Delete all currently selected nodes (from toolbar button)
@@ -476,6 +482,8 @@ export default function App() {
 
   // Load persisted shots & screenplay draft from IndexedDB on initial mount
   useEffect(() => {
+    if (hasLoadedInitialRef.current) return;
+    hasLoadedInitialRef.current = true;
     let isMounted = true;
 
     async function loadOfflineData() {
@@ -533,6 +541,9 @@ export default function App() {
         restoreImageNodes(persistedImageNodes, generated);
       }
       setSidebarTab('shots');
+      requestAnimationFrame(() => {
+        reactFlowInstanceRef.current?.fitView({ duration: 400, padding: 0.2 });
+      });
       window.umami?.track('script_parsed', { shotCount: parsedShots.length, source: trackingSource });
     },
     [scriptText, generateFlowFromShots, restoreImageNodes]
