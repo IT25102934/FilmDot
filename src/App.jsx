@@ -992,6 +992,12 @@ export default function App() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-slate-950 text-slate-100 font-sans">
+      <div className="sr-only">
+        <h1>FilmDot — Free &amp; Open-Source Film Pre-Production, Storyboarding &amp; Mood Boarding</h1>
+        <p>
+          FilmDot is a free, open-source, browser-based film pre-production workspace for storyboarding, mood boarding, screenplay shot breakdown, and interactive shot list planning.
+        </p>
+      </div>
       {/* ── Left Sidebar: Minimalist Screenplay Input ── */}
       {!isCanvasMaximized && (
       <aside

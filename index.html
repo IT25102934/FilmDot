@@ -6,7 +6,68 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#6366f1" />
     <link rel="manifest" href="/manifest.json" />
-    <title>FilmDot — Filmmaker's Toolkit</title>
+
+    <!-- Primary SEO Meta Tags -->
+    <title>FilmDot — Free &amp; Open-Source Film Pre-Production, Storyboarding &amp; Mood Boarding</title>
+    <meta
+      name="description"
+      content="FilmDot is a free, open-source, browser-based film pre-production toolkit for storyboarding, mood boarding, AI screenplay shot breakdown, and interactive shot lists."
+    />
+    <meta
+      name="keywords"
+      content="free storyboarding, free mood boarding, open-source film pre-production, shot list generator, storyboard canvas, screenplay breakdown, filmmaking tool"
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://filmdot.pages.dev/" />
+
+    <!-- Google Search Console Verification: paste your verification tag below -->
+    <!-- <meta name="google-site-verification" content="YOUR_VERIFICATION_CODE" /> -->
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://filmdot.pages.dev/" />
+    <meta
+      property="og:title"
+      content="FilmDot — Free &amp; Open-Source Film Pre-Production, Storyboarding &amp; Mood Boarding"
+    />
+    <meta
+      property="og:description"
+      content="Free, open-source, browser-based pre-production studio for storyboarding, mood boarding, screenplay shot breakdown, and interactive shot lists."
+    />
+    <meta property="og:site_name" content="FilmDot" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://filmdot.pages.dev/" />
+    <meta
+      name="twitter:title"
+      content="FilmDot — Free &amp; Open-Source Film Pre-Production, Storyboarding &amp; Mood Boarding"
+    />
+    <meta
+      name="twitter:description"
+      content="Free, open-source, browser-based pre-production studio for storyboarding, mood boarding, screenplay shot breakdown, and interactive shot lists."
+    />
+
+    <!-- Structured Data (Schema.org SoftwareApplication) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "FilmDot",
+        "url": "https://filmdot.pages.dev/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Web Browser",
+        "isAccessibleForFree": true,
+        "license": "https://opensource.org/licenses/MIT",
+        "description": "Free, open-source, browser-based film pre-production application for storyboarding, mood boarding, screenplay breakdown, and interactive shot list planning.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,7 +77,15 @@
     <script defer src="https://cloud.umami.is/script.js" data-website-id="c5c280dd-47b6-45e4-ba57-5e325314c105"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Semantic pre-hydration content for search crawlers and screen readers -->
+      <main style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">
+        <h1>FilmDot — Free &amp; Open-Source Film Pre-Production, Storyboarding &amp; Mood Boarding</h1>
+        <p>
+          FilmDot is a free, open-source, browser-based film pre-production workspace. Break down screenplays into structured shot lists, sketch frames on an interactive storyboard canvas, organize visual mood boards, and plan camera, lens, and lighting setups offline in your browser.
+        </p>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
